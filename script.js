@@ -61,7 +61,16 @@ const btnPrevPage = document.getElementById('btn-prev-page');
 const btnNextPage = document.getElementById('btn-next-page');
 const pageInfo = document.getElementById('page-info');
 
+const TIPOLOGIA_SOURCES = {
+    'planta_silvestre': { label: 'Plantes silvestres', source: 'Col·lectiu Eixarcolant' },
+    'peix': { label: 'Peixos', source: 'Consumer (Eroski)' },
+    'verdura': { label: 'Verdures', source: 'Opcions.org i Col·lectiu Eixarcolant' },
+    'fruita': { label: 'Fruites', source: 'Opcions.org i Col·lectiu Eixarcolant' },
+    'marisc': { label: 'Marisc', source: 'Consumer (Eroski)' }
+};
+
 document.addEventListener('DOMContentLoaded', async () => {
+    initProtectedEmail();
     initMonthCheckboxes();
     await checkUserSession();
     await fetchAliments();
@@ -146,6 +155,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-massiu-publicar').addEventListener('click', () => updateTipologiaStatus(currentTipologia, true));
     document.getElementById('btn-massiu-despublicar').addEventListener('click', () => updateTipologiaStatus(currentTipologia, false));
 });
+
+function initProtectedEmail() {
+    const slot = document.getElementById('protected-email-slot');
+    if (!slot) return;
+
+    const user = 'ccm1714cat';
+    const domain = 'gmail.com';
+    const address = `${user}@${domain}`;
+
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = `${user} [arroba] gmail [punt] com`;
+    link.setAttribute('aria-label', 'Envia un correu electrònic a ccm1714cat a gmail.com');
+
+    const revealAddress = () => {
+        link.textContent = address;
+        link.href = `mailto:${address}`;
+    };
+
+    link.addEventListener('mouseenter', revealAddress);
+    link.addEventListener('focus', revealAddress);
+    link.addEventListener('click', (e) => {
+        if (link.href.endsWith('#')) {
+            e.preventDefault();
+            revealAddress();
+            window.location.href = `mailto:${address}`;
+        }
+    });
+
+    slot.appendChild(link);
+}
 
 function addChipOption(containerId, value, check = false) {
     const container = document.getElementById(containerId);
@@ -271,6 +311,7 @@ function updateSubtitles(publishedTipologias, tipologiaLabels) {
     const mainSubtitle = document.getElementById('main-subtitle');
     const labelsList = publishedTipologias.map(t => tipologiaLabels[t] || t).join(', ');
     mainSubtitle.textContent = labelsList ? `Catàleg de: ${labelsList}` : 'Catàleg de: (Cap tipologia publicada)';
+	updateSourcesList(publishedTipologias);
 }
 
 function applyFiltersAndRender() {
@@ -284,6 +325,10 @@ function applyFiltersAndRender() {
         }
         return matchesSearch && matchesTipologia && matchesColor && matchesMonth;
     });
+
+    filtered.sort((a, b) =>
+        (a.nom_comu || '').localeCompare(b.nom_comu || '', 'ca', { sensitivity: 'base' })
+    );
 
     const totalItems = filtered.length;
     const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
@@ -578,4 +623,17 @@ async function updateTipologiaStatus(tipologia, estat) {
         showToast('Estat d\'aliments actualitzat correctament!', 'success');
         fetchAliments();
     }
+}
+
+function updateSourcesList(publishedTipologias) {
+    const sourcesListEl = document.getElementById('sources-list');
+    if (!sourcesListEl) return;
+
+    const itemsHtml = publishedTipologias
+        .map(key => TIPOLOGIA_SOURCES[key])
+        .filter(Boolean)
+        .map(entry => `<li><strong>${entry.label}:</strong> ${entry.source}</li>`)
+        .join('');
+
+    sourcesListEl.innerHTML = itemsHtml || '<li>Cap font d\'informació disponible per als elements publicats actualment.</li>';
 }
